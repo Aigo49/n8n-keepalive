@@ -1,0 +1,32 @@
+name: Keep n8n Alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping n8n (reessaie pendant le demarrage)
+        run: |
+          N8N_URL="https://aigo49-n8n-free.hf.space/webhook/ping"
+          ok=0
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 "$N8N_URL" || echo "000")
+            echo "n8n tentative $i -> HTTP $code"
+            if [ "$code" = "200" ]; then ok=1; break; fi
+            sleep 15
+          done
+          if [ "$ok" != "1" ]; then
+            echo "n8n n'a pas repondu 200 apres plusieurs essais."
+            exit 1
+          fi
+
+      - name: Ping Supabase (evite la pause 7 jours)
+        run: |
+          curl -s -o /dev/null -w "Supabase -> HTTP %{http_code}\n" \
+            "https://zhwabdhozwdydnloinjl.supabase.co/rest/v1/envois?select=id&limit=1" \
+            -H "apikey: ${{ secrets.SUPABASE_KEY }}" \
+            -H "Authorization: Bearer ${{ secrets.SUPABASE_KEY }}"
